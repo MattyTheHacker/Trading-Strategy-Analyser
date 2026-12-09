@@ -19,7 +19,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import logsetup, montecarlo
+from nqbt import dataframes, logsetup, montecarlo
 from tools.campaign_holdout import held_out
 from tools.campaign_report import log_key, stored_logs
 from tools.campaign_shortlist import TOP, shortlist
@@ -164,7 +164,7 @@ def main(argv: list[str]) -> int:
         result
         for result in (
             resample_row(row, logs.get(log_key(row), pd.DataFrame()), args.iterations, args.seed)
-            for _, row in rows.iterrows()
+            for _, row in dataframes.rows(rows)
         )
         if result is not None
     ]

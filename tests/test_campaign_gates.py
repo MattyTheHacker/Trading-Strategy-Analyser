@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nqbt import archetypes, context, propaccount, splice, stats
+from nqbt import archetypes, context, dataframes, propaccount, splice, stats
 from nqbt.instruments import MNQ
 from nqbt.sim.types import InsideBarParams, InsideBarTrailingParams
 from tests.test_campaign_sizing import sized, sized_insidebar
@@ -658,7 +658,7 @@ def test_the_bootstrap_exclusion_and_prop_replay_read_the_same_logs_their_tools_
         tables["exclusion"], measure(rows, logs, stats.SESSION_CLOSE, require_stored=False)
     )
     resampled: list[tuple[dict[str, object], pd.DataFrame]] = []
-    for _, row in rows.iterrows():
+    for _, row in dataframes.rows(rows):
         result = resample_row(row, logs[log_key(row)], 40, 0)
         assert result is not None, "every shortlisted row has a stored log"
         resampled.append(result)

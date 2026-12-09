@@ -18,7 +18,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import archetypes, context, logsetup, resample, splice, sweep, timeofday, walkforward
+from nqbt import archetypes, context, dataframes, logsetup, resample, splice, sweep, timeofday, walkforward
 from nqbt.costs import TradingCosts
 from nqbt.dispersion import MIN_TRADES
 from nqbt.instruments import get_instrument
@@ -68,7 +68,7 @@ def warmup_for(spec: context.ContextSpec, minutes: int) -> int:
 def candidate_grid(rows: pd.DataFrame, archetype: archetypes.Archetype) -> sweep.Grid:
     """Return the shortlisted rows as a grid whose combinations are exactly those configurations."""
     return sweep.Grid.of_combinations(
-        [rebuild(row, archetype) for _, row in rows.iterrows()],
+        [rebuild(row, archetype) for _, row in dataframes.rows(rows)],
         archetype=archetype,
     )
 

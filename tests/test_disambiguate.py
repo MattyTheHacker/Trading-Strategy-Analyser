@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nqbt import archetypes, context, disambiguate, resample, sessions, stats, sweep
+from nqbt import archetypes, context, dataframes, disambiguate, resample, sessions, stats, sweep
 from nqbt.disambiguate import (
     ENTRY_UNLOCATED,
     FILL_BAR_SCORED,
@@ -578,7 +578,7 @@ def test_a_real_ambiguous_bar_is_settled_against_its_own_minute_bars() -> None:
 
     out = resolved_log(ranked, worst, best, table)
     assert len(out) == len(ranked)
-    for _, row in table[table["resolved"].isin(disambiguate.DECIDED)].iterrows():
+    for _, row in dataframes.rows(table[table["resolved"].isin(disambiguate.DECIDED)]):
         taken = out[out["trade_id"] == row["trade_id"]]["exit_price"].to_numpy()
         source = worst if row["resolved"] == STOP_FIRST else best
         expected = source[source["trade_id"] == row["trade_id"]]["exit_price"].to_numpy()

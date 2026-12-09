@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from nqbt import logsetup
+from nqbt import dataframes, logsetup
 
 if TYPE_CHECKING:
     from nqbt.arrays import BoolArray, FloatArray
@@ -113,7 +113,7 @@ def measure_entry_lag(run: Run) -> dict[str, int]:
     """
     fills = entry_fills(run)
     counts = {"fills": 0, "reported": 0, "reported_plus_one": 0, "unresolved": 0}
-    for _, fill in fills[fills["order_type"] != MARKET].iterrows():
+    for _, fill in dataframes.rows(fills[fills["order_type"] != MARKET]):
         counts["fills"] += 1
         resolved = False
         for offset, key in ((0, "reported"), (1, "reported_plus_one")):
@@ -139,7 +139,7 @@ def measure_session_close_exit_lag(run: Run) -> dict[str, int]:
     events = run.events
     exits = events[(events["kind"] == EXECUTION) & (events["signal_name"] == SESSION_CLOSE_EXIT)]
     counts = {"exits": 0, "at_reported_close": 0, "inside_reported": 0, "unresolved": 0}
-    for _, row in exits.iterrows():
+    for _, row in dataframes.rows(exits):
         counts["exits"] += 1
         if row["bar"] not in run.bars.index:
             counts["unresolved"] += 1

@@ -508,8 +508,8 @@ def _match_fifo(fills: pd.DataFrame) -> list[dict[str, object]]:
     trade_id: int = 0
     leg: int = 0
     for fill in fills.itertuples(index=False):
-        remaining: int = int(fill.quantity)  # type: ignore[arg-type]  # itertuples widens every column
-        signed: int = int(fill.signed)  # type: ignore[arg-type]  # the same widening
+        remaining: int = int(fill.quantity)  # type: ignore[arg-type, misc]  # itertuples widens every column
+        signed: int = int(fill.signed)  # type: ignore[arg-type, misc]  # the same widening
         opening: float = trades.LONG if signed > 0 else trades.SHORT
         while lots and opening != direction and remaining:
             lot: _Lot = lots[0]

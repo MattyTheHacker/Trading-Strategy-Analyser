@@ -18,7 +18,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import annotate, context, guard, logsetup, resample, review, splice, timeofday, volume
+from nqbt import annotate, context, dataframes, guard, logsetup, resample, review, splice, timeofday, volume
 from nqbt.instruments import get_instrument
 from tools.campaign_report import load_trades
 from tools.campaign_shortlist import shortlist, source
@@ -180,7 +180,7 @@ def review_shortlist(
         bar_minutes: int = int(minutes)  # type: ignore[call-overload]  # a groupby key on an int column
         frame: pd.DataFrame = resample.resample(source(bars, str(window)), bar_minutes)
         data: context.Dataset = context.prepare(frame, review_spec(), bar_minutes=bar_minutes)
-        tables.extend(review_row(row, data, path, root, iterations) for _, row in block.iterrows())
+        tables.extend(review_row(row, data, path, root, iterations) for _, row in dataframes.rows(block))
 
     present: list[pd.DataFrame] = [table for table in tables if not table.empty]
     if not present:

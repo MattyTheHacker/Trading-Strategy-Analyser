@@ -19,7 +19,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import logsetup, results, stats, trades
+from nqbt import dataframes, logsetup, results, stats, trades
 from tools.campaign_sweep import MIN_TRADES, VARIANTS, db_path
 
 if TYPE_CHECKING:
@@ -205,7 +205,7 @@ def stored_logs(rows: pd.DataFrame, path: Path) -> dict[tuple[int, int], pd.Data
 
     Serves a stored log and one re-run by ``tools/campaign_swept.py`` through the same mapping.
     """
-    return {log_key(row): load_trades(*log_key(row), path) for _, row in rows.iterrows()}
+    return {log_key(row): load_trades(*log_key(row), path) for _, row in dataframes.rows(rows)}
 
 
 def parameter_columns(frame: pd.DataFrame) -> list[str]:
@@ -279,7 +279,7 @@ def decompose_exits(frame: pd.DataFrame, path: Path) -> pd.DataFrame:
     """
     rows: list[dict[str, float]] = [
         exit_decomposition(load_trades(int(row["sweep_id"]), int(row["combo_id"]), path))
-        for _, row in frame.iterrows()
+        for _, row in dataframes.rows(frame)
     ]
     decomposed: pd.DataFrame = pd.DataFrame(rows, index=frame.index)
     order: list[str] = [f"{reason}_{field}" for reason in EXIT_ORDER for field in DECOMPOSITION]

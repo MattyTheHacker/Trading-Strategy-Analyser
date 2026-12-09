@@ -65,7 +65,7 @@ def noise(
 
 def missing(value: object) -> bool:
     """Return whether ``value`` is missing, the way ``pd.isna`` reads a scalar of any type."""
-    return bool(pd.isna(value))  # type: ignore[call-overload]  # a label of any type
+    return bool(pd.isna(value))
 
 
 def per_trade_pnl(log: pd.DataFrame, annotation: annotate.Annotation) -> pd.DataFrame:

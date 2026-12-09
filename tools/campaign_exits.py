@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import logsetup, stats, trades
+from nqbt import dataframes, logsetup, stats, trades
 from tools.campaign_holdout import held_out
 from tools.campaign_montecarlo import LABEL_COLUMNS
 from tools.campaign_report import NET_TO_DRAWDOWN, log_key, ratio_to_drawdown, stored_logs
@@ -123,7 +123,7 @@ def measure(
 ) -> pd.DataFrame:
     """Measure every shortlisted configuration split on ``reason``, one row each."""
     measured: list[dict[str, object]] = []
-    for _, row in rows.iterrows():
+    for _, row in dataframes.rows(rows):
         log: pd.DataFrame = logs.get(log_key(row), pd.DataFrame())
         if log.empty:
             logger.warning(

@@ -27,6 +27,7 @@ from nqbt import (
     archetypes,
     compression,
     context,
+    dataframes,
     higher_timeframe,
     logsetup,
     noise,
@@ -3137,7 +3138,7 @@ def held_values(
 
     return {
         (str(row["variant"]), str(row["stratum"])): {axis: set(row[axis]) for axis in present}
-        for _, row in rows.iterrows()
+        for _, row in dataframes.rows(rows)
     }
 
 

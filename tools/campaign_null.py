@@ -24,7 +24,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import archetypes, context, logsetup, randomentry, resample, results, splice, sweep
+from nqbt import archetypes, context, dataframes, logsetup, randomentry, resample, results, splice, sweep
 from nqbt.instruments import get_instrument
 from tools.campaign_holdout import JOIN_KEYS
 from tools.campaign_report import NET_TO_DRAWDOWN, narrowing, rank, ratio_to_drawdown, swept_axes
@@ -286,7 +286,7 @@ def measure(
     for minutes, block in rows.groupby("resolution", sort=False):
         bar_minutes: int = int(minutes)  # type: ignore[arg-type]  # a groupby key on an int column
         frame: pd.DataFrame = resample.resample(tested, bar_minutes)
-        rebuilt = [(row, rebuild(row, archetype)) for _, row in block.iterrows()]
+        rebuilt = [(row, rebuild(row, archetype)) for _, row in dataframes.rows(block)]
         for row, _ in rebuilt:
             verify_bars(stored_for(stored, row), frame, label_of(row, axes), test_window)
 
@@ -394,7 +394,7 @@ def family_wise(table: pd.DataFrame) -> pd.DataFrame:
 
     refuse_a_mixed_family(measured)
     standardised: dict[object, tuple[float, FloatArray]] = {}
-    for index, row in measured.iterrows():
+    for index, row in dataframes.rows(measured):
         try:
             standardised[index] = randomentry.standardised_excess(
                 float(row["profit_factor"]), np.asarray(row[DRAWS_COLUMN], dtype=float)

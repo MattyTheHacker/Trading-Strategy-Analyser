@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import archetypes, context, disambiguate, logsetup, resample, splice, stats, sweep
+from nqbt import archetypes, context, dataframes, disambiguate, logsetup, resample, splice, stats, sweep
 from nqbt.instruments import get_instrument
 from nqbt.sim.bracket import AMBIGUITY_BEST_CASE, AMBIGUITY_NEAREST_TO_OPEN, AMBIGUITY_WORST_CASE
 from tools.campaign_montecarlo import labelled
@@ -132,7 +132,7 @@ def measure(rows: pd.DataFrame, archetype: archetypes.Archetype, root: str) -> p
     for (window, minutes), block in rows.groupby(["window", "resolution"], sort=False):
         bar_minutes: int = int(minutes)  # type: ignore[call-overload]  # a groupby key on an int column
         frame: pd.DataFrame = resample.resample(source(bars, str(window)), bar_minutes)
-        rebuilt = [(row, rebuild(row, archetype)) for _, row in block.iterrows()]
+        rebuilt = [(row, rebuild(row, archetype)) for _, row in dataframes.rows(block)]
         spec: context.ContextSpec = context.ContextSpec()
         for _, params in rebuilt:
             spec = spec | sweep.Grid(base=params, archetype=archetype).required_context()
@@ -167,7 +167,7 @@ def over_minute_bars(
         fine: pd.DataFrame = source(bars, str(window))
         coarse: pd.DataFrame = resample.resample(fine, bar_minutes)
         _, data = prepared(block, coarse, archetype, bar_minutes, context.PriceBasis.RAW)
-        for _, row in block.iterrows():
+        for _, row in dataframes.rows(block):
             headline, table = read_row(row, data, archetype, root, fine, coarse, label_of(row, axes))
             measured.append(headline)
             tables.append(table)
@@ -312,7 +312,7 @@ def check_fill_bars(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Read the fill bars of every shortlisted row that enters on a stop order, and skip the rest."""
     enters_on_stop = pd.Series(
-        [disambiguate.enters_on_stop(rebuild(row, archetype)) for _, row in rows.iterrows()],
+        [disambiguate.enters_on_stop(rebuild(row, archetype)) for _, row in dataframes.rows(rows)],
         index=rows.index,
         dtype=bool,
     )

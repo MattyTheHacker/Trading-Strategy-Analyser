@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nqbt import montecarlo, results, stats, trades
+from nqbt import dataframes, montecarlo, results, stats, trades
 from tests.rows import number
 from tools import campaign_montecarlo, campaign_shortlist
 from tools.campaign_montecarlo import PERMUTED, STATISTICS, labelled, main, resample_row
@@ -149,7 +149,7 @@ def test_the_bootstrap_reports_the_observed_figure_beside_its_percentiles(stocke
     A drawdown with no spread beside it is the reading §M27's Gate 4 could not check.
     """
     _, spread = resampled(stored_row(), stocked, 200, 0)
-    for _, row in spread.iterrows():
+    for _, row in dataframes.rows(spread):
         assert row["p05"] <= row["median"] <= row["p95"]
         assert np.isfinite(row["observed"])
 

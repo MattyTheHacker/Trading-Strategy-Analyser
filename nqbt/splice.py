@@ -277,7 +277,8 @@ def _first_confirmed_crossover(table: pd.DataFrame, confirm_sessions: int) -> pd
         window: BoolArray = wins[i : i + confirm_sessions]
         # Near the end of the overlap, accept a short window rather than miss the roll.
         if window.all():
-            return pd.Timestamp(table.index[i])
+            crossover: pd.Timestamp = pd.Timestamp(table.index[i])
+            return crossover
 
     return None
 
@@ -295,7 +296,8 @@ def _coverage_boundary_roll(front: pd.DataFrame, back: pd.DataFrame) -> pd.Times
     shared_days = fcount.index.intersection(bcount.index)
     for day in shared_days:
         if fcount[day] < f_full and bcount[day] >= b_full:
-            return pd.Timestamp(day)
+            boundary: pd.Timestamp = pd.Timestamp(day)
+            return boundary
 
     # No shared partial day: hand over the first session the back contract covers
     # beyond the front contract's data.

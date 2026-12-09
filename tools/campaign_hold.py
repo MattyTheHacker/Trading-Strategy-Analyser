@@ -55,7 +55,7 @@ def held(name: str, windows: list[str], stratum: str | None = None) -> pd.DataFr
 
 def bound_share(control: pd.DataFrame, treatment: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     """Measure, per cell, whether the cap moved the average hold at all."""
-    joined: pd.DataFrame = cells(control, keys, BOUND).join(  # type: ignore[call-arg]  # pandas-stubs omits join's suffixes
+    joined: pd.DataFrame = cells(control, keys, BOUND).join(
         cells(treatment, keys, BOUND),
         how="inner",
         suffixes=("_control", "_treatment"),

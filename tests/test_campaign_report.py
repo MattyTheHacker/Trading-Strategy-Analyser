@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nqbt import archetypes, stats, trades
+from nqbt import archetypes, dataframes, stats, trades
 from nqbt.sim.types import TARGET_R, ElasticBandParams, InsideBarParams, OpeningRangeParams
 from tools import campaign_holdout, campaign_report
 from tools.campaign_holdout import (
@@ -294,7 +294,7 @@ def test_a_shortlists_logs_are_keyed_by_the_ids_its_rows_carry(monkeypatch: pyte
     frame = combos()
     stored = stored_logs(frame, Path("unused.duckdb"))
 
-    assert set(stored) == {log_key(row) for _, row in frame.iterrows()}
+    assert set(stored) == {log_key(row) for _, row in dataframes.rows(frame)}
     assert stored[log_key(frame.iloc[0])]["net_pnl"].iloc[0] == pytest.approx(-2.0)
     assert stored[log_key(frame.iloc[1])].empty, "a row with no log is absent rather than invented"
 

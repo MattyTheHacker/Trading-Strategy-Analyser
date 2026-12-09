@@ -19,7 +19,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import annotate, archetypes, context, logsetup, resample, results, splice, sweep
+from nqbt import annotate, archetypes, context, dataframes, logsetup, resample, results, splice, sweep
 from tools.campaign_report import load_trades
 from tools.campaign_review import review_spec, tolerance_for
 from tools.campaign_shortlist import rebuild, shortlist, source
@@ -47,7 +47,7 @@ def annotation_spec(block: pd.DataFrame, archetype: archetypes.Archetype) -> con
     ``tools/campaign_shortlist.store_group`` builds one for the re-run.
     """
     spec: context.ContextSpec = review_spec()
-    for _, row in block.iterrows():
+    for _, row in dataframes.rows(block):
         spec = spec | sweep.Grid(base=rebuild(row, archetype), archetype=archetype).required_context()
 
     return spec
@@ -131,7 +131,7 @@ def store_annotations(
             annotation_spec(block, archetype),
             bar_minutes=bar_minutes,
         )
-        stored += sum(store_row(row, data, path, root) for _, row in block.iterrows())
+        stored += sum(store_row(row, data, path, root) for _, row in dataframes.rows(block))
 
     return stored
 
