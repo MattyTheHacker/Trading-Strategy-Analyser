@@ -20,7 +20,7 @@ from joblib import Parallel, delayed
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import archetypes, context, disambiguate, logsetup, propaccount, resample, splice
+from nqbt import archetypes, context, dataframes, disambiguate, logsetup, propaccount, resample, splice
 from tools.campaign_holdout import HELD_OUT_SUFFIX, JOIN_KEYS, SELECTION_SUFFIX, half, ranked_pairs
 from tools.campaign_null import stored_rows
 from tools.campaign_propaccount import calendar, labelled, sessions_between, uncapped
@@ -388,7 +388,7 @@ def pool(name: str, root: str, args: argparse.Namespace) -> pd.DataFrame:
     archetype: archetypes.Archetype = archetypes.get(name)
     seen: set[tuple[int, str]] = set()
     kept: list[int] = []
-    for position, row in half(ranked, SELECTION_SUFFIX).iterrows():
+    for position, row in dataframes.rows(half(ranked, SELECTION_SUFFIX)):
         if len(kept) == args.pool:
             break
 
@@ -416,7 +416,7 @@ def run_cell(
     logger.info("%s on %s: a pool of %d, through %d rule sets", name, root, len(pairs), len(accounts))
 
     everything: dict[tuple[str, int, str, str, int], list[propaccount.PropAccount]] = {
-        key_of(row): accounts for _, row in selection_rows.iterrows()
+        key_of(row): accounts for _, row in dataframes.rows(selection_rows)
     }
     selection: pd.DataFrame = measure_window(
         name,
@@ -432,10 +432,10 @@ def run_cell(
 
     by_name: dict[str, propaccount.PropAccount] = {account.name: account for account in accounts}
     wanted: dict[tuple[str, int, str, str, int], list[propaccount.PropAccount]] = {}
-    for _, picked in chosen.drop_duplicates([*JOIN_KEYS, "account_name"]).iterrows():
+    for _, picked in dataframes.rows(chosen.drop_duplicates([*JOIN_KEYS, "account_name"])):
         wanted.setdefault(key_of(picked), []).append(by_name[str(picked["account_name"])])
 
-    needed: pd.DataFrame = held_rows[[key_of(row) in wanted for _, row in held_rows.iterrows()]]
+    needed: pd.DataFrame = held_rows[[key_of(row) in wanted for _, row in dataframes.rows(held_rows)]]
     held: pd.DataFrame = measure_window(name, needed, root, source(bars, "holdout"), wanted, args.n_jobs)
     measured: pd.DataFrame = pd.concat([selection, held], ignore_index=True)
 

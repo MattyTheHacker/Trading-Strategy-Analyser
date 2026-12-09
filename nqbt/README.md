@@ -69,3 +69,14 @@ One copy of every exit rule the reconciliations validated -- `docs/roadmap.md` �
 - **Each `*_context` builds only what some combination reads**, because every series costs memory in every parallel worker. Per bar, a [regime](../README.md#regime) lookback is eight bytes (the most expensive thing a context can add -- `docs/roadmap.md` §M10.1), a volume or compression series sixteen, a trend label eleven and a higher-timeframe average nine.
 - **`INERT_AT` exists because a filter mask is off at its everything value, not at zero.** `dead_axes` compares against that value rather than testing truthiness: `ALL_REGIMES` is 7 and would read as on.
 - **The gate maps cannot catch an axis that is inert under a mode rather than a toggle**, because `dead_axes` compares each toggle against one off value. ElasticBand's stop and target axes are each read under one `stop_mode` or `target_mode` alone, so sweeping `atr_stop_multiple` under `STOP_EXCURSION` runs identical combinations and nothing says so. OpeningRange's stop axes are the same blind spot -- `atr_period`, `atr_stop_multiple` and `min_bracket_dollars` under `ORB_STOP_ATR` alone, `stop_range_fraction` under `ORB_STOP_FRACTION` alone -- and so is `follow_through_sessions` against `ORB_SCALE_NONE`; SqueezeBreakout's stop axes inherit it. The memory cost is still avoided, because each context builds the ATR and the follow-through only where a combination selects the mode that reads it, and `tools/campaign_sweep.py` avoids the duplicate rows by making each mode a [variant](../README.md#variant) dimension -- `tools/README.md` § "campaign_sweep.py".
+
+## Shared
+
+### dataframes.py
+
+**`rows` replaces `DataFrame.iterrows`, which pandas 3.2 deprecates and pandas 4 removes.** It builds each row the way `iterrows` did, so a row of mixed columns holds Python scalars, a row of numeric columns shares one dtype, and no caller sees a different value. Two other replacements were rejected:
+
+- **`itertuples`**, which pandas recommends, keeps each column's own type, so an integer beside a float column would stop reading back as a float. Its typing stub gives every field a union of about twenty types, so each read would need a cast, and the campaign tools' row helpers take a `Series` and read columns by name.
+- **`frame.iloc[i]`** returns NumPy scalars where `iterrows` returned Python ones, which changes a `repr` and an `isinstance` check.
+
+A row does not carry the frame's `attrs`, which `iterrows` copied onto it; nothing reads them.

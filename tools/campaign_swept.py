@@ -19,7 +19,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import archetypes, context, resample, splice
+from nqbt import archetypes, context, dataframes, resample, splice
 from tools.campaign_null import series_moved, stored_for, stored_rows
 from tools.campaign_report import log_key
 from tools.campaign_shortlist import NET_PNL_TOLERANCE, rerun_group, source, swept_series, verify
@@ -45,12 +45,14 @@ def last_swept(stored: pd.DataFrame, bars: pd.DataFrame) -> pd.Timestamp:
 
     ``save_sweep`` stores the stamp naive, and the spliced series is tz-aware.
     """
-    return pd.Timestamp(stored["last_bar"].max()).tz_localize(cast("pd.DatetimeIndex", bars.index).tz)
+    newest: pd.Timestamp = pd.Timestamp(stored["last_bar"].max())
+
+    return newest.tz_localize(cast("pd.DatetimeIndex", bars.index).tz)
 
 
 def on_swept_bars(stored: pd.DataFrame, block: pd.DataFrame, frame: pd.DataFrame) -> bool:
     """Return whether every row in ``block`` was swept on exactly the bars ``frame`` holds."""
-    references = [stored_for(stored, row) for _, row in block.iterrows()]
+    references = [stored_for(stored, row) for _, row in dataframes.rows(block)]
 
     return all(ref is not None and not series_moved(ref, frame) for ref in references)
 

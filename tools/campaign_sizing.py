@@ -35,6 +35,7 @@ from nqbt import (
     archetypes,
     conditions,
     context,
+    dataframes,
     logsetup,
     propaccount,
     regime,
@@ -754,7 +755,7 @@ def null_for_shortlist(
             ):
                 verify(row, summary)
 
-        for _, row in block.iterrows():
+        for _, row in dataframes.rows(block):
             params: ArchetypeParams = rebuild(row, archetype)
             data: context.Dataset = context.prepare(
                 frame,

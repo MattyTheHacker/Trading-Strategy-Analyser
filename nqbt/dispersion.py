@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from nqbt import ingest, paths, sessions, splice, stats, sweep
+from nqbt import dataframes, ingest, paths, sessions, splice, stats, sweep
 from nqbt.context import PriceBasis
 from nqbt.instruments import MNQ, ContractId, Instrument
 
@@ -84,7 +84,7 @@ def contract_frames(
     """
     windows: pd.DataFrame = front_month_windows(root, back_adjust=back_adjust, cache_dir=cache_dir)
     frames: dict[str, pd.DataFrame] = {}
-    for name, window in windows.iterrows():
+    for name, window in dataframes.rows(windows):
         bars: pd.DataFrame = ingest.load_contract(ContractId.parse(str(name)), cache_dir)
         if not full_life:
             bars = bars[(bars.index >= window.start) & (bars.index <= window.end)]

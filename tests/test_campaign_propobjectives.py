@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nqbt import disambiguate, propaccount, resample, results, sessions, splice, sweep
+from nqbt import dataframes, disambiguate, propaccount, resample, results, sessions, splice, sweep
 from nqbt.instruments import get_instrument
 from nqbt.sim.types import InsideBarParams
 from tools import campaign_null, campaign_propobjectives
@@ -596,7 +596,7 @@ def test_a_window_is_re_run_and_replayed_through_every_preset_each_configuration
     closed = evaluation()
     wanted = {
         campaign_propobjectives.key_of(row): [APEX_EVALUATION, closed] if row["combo_id"] == 0 else [closed]
-        for _, row in rows.iterrows()
+        for _, row in dataframes.rows(rows)
     }
     measured = measure_window("InsideBar", rows, ROOT, source(bars, "selection"), wanted, n_jobs=1)
 
@@ -615,7 +615,7 @@ def test_a_row_its_re_run_misses_on_its_swept_bars_is_refused_by_name(
     bars = synthetic_bars()
     rows = stored_selection(monkeypatch, tmp_path / "InsideBar.duckdb", bars)
     wrong = rows.assign(trades=rows["trades"] + 1)
-    wanted = {campaign_propobjectives.key_of(row): [evaluation()] for _, row in wrong.iterrows()}
+    wanted = {campaign_propobjectives.key_of(row): [evaluation()] for _, row in dataframes.rows(wrong)}
 
     with pytest.raises(RuntimeError, match=f"sweep {int(rows['sweep_id'].iloc[0])} combo 0 re-ran to"):
         measure_window("InsideBar", wrong, ROOT, source(bars, "selection"), wanted, n_jobs=1)
@@ -631,7 +631,7 @@ def test_a_row_the_archive_has_moved_under_is_re_measured_with_a_warning(
     bars = synthetic_bars()
     rows = stored_selection(monkeypatch, tmp_path / "InsideBar.duckdb", bars)
     moved = source(bars, "selection").iloc[:-2000]
-    wanted = {campaign_propobjectives.key_of(row): [evaluation()] for _, row in rows.iterrows()}
+    wanted = {campaign_propobjectives.key_of(row): [evaluation()] for _, row in dataframes.rows(rows)}
 
     with caplog.at_level(logging.WARNING, logger=campaign_propobjectives.__name__):
         measured = measure_window("InsideBar", rows, ROOT, moved, wanted, n_jobs=1)

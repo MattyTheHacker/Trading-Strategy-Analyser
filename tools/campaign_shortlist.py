@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import archetypes, context, logsetup, resample, results, sessions, splice, sweep
+from nqbt import archetypes, context, dataframes, logsetup, resample, results, sessions, splice, sweep
 from nqbt.instruments import get_instrument
 from nqbt.sim.types import TARGET_STRETCH, ElasticBandParams, OpeningRangeParams, SqueezeBreakoutParams
 from tools.campaign_holdout import held_out
@@ -51,7 +51,7 @@ def _absent(value: object) -> bool:
     if isinstance(value, (list, tuple)):
         return False
 
-    return bool(pd.isna(value))  # type: ignore[call-overload]  # a DuckDB cell
+    return bool(pd.isna(value))
 
 
 def _coerced(value: object, default: object) -> object:
@@ -198,7 +198,7 @@ def prepared(
     ``price_basis`` says what the bars are. ``exit_on_close_seconds`` moves the forced flat off
     the value every stored row was swept at; only ``tools/campaign_flatten.py`` should pass it.
     """
-    rebuilt: list[archetypes.ArchetypeParams] = [rebuild(row, archetype) for _, row in block.iterrows()]
+    rebuilt: list[archetypes.ArchetypeParams] = [rebuild(row, archetype) for _, row in dataframes.rows(block)]
     grid: sweep.Grid = sweep.Grid.of_combinations(rebuilt, archetype=archetype)
     data: context.Dataset = context.prepare(
         frame,
@@ -240,7 +240,7 @@ def rerun_group(  # type: ignore[explicit-any]  # duckdb's dtypes
     One :func:`prepared` dataset serves the whole block.
     """
     rebuilt, data = prepared(block, frame, archetype, minutes, price_basis, exit_on_close_seconds)
-    for (_, row), params in zip(block.iterrows(), rebuilt, strict=True):
+    for (_, row), params in zip(dataframes.rows(block), rebuilt, strict=True):
         summary, log = run_logged(data, params, root, archetype)
         yield row, summary, log
 

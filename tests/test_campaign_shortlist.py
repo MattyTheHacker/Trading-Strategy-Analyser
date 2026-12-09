@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nqbt import archetypes, context, resample, results, sessions, splice, sweep
+from nqbt import archetypes, context, dataframes, resample, results, sessions, splice, sweep
 from nqbt.instruments import get_instrument
 from nqbt.sim.types import EmaCrossoverParams, InsideBarParams
 from tools import campaign_shortlist
@@ -324,7 +324,7 @@ def test_a_stored_log_is_filed_under_the_row_that_produced_it(tmp_path: Path) ->
 
     stored = logs(db)
     assert set(stored["source"]) == {"sim"}
-    for _, row in block.iterrows():
+    for _, row in dataframes.rows(block):
         mine = stored[(stored["sweep_id"] == row["sweep_id"]) & (stored["combo_id"] == row["combo_id"])]
         assert len(mine) > 0
         assert mine["net_pnl"].sum() == pytest.approx(row["net_pnl"])
@@ -435,7 +435,7 @@ def test_a_stored_log_reads_back_as_the_log_that_was_stored(tmp_path: Path) -> N
     block = combos(db)
     store_group(block, resample.resample(bars, 5), archetypes.INSIDEBAR, ROOT, 5, db)
 
-    for _, row in block.iterrows():
+    for _, row in dataframes.rows(block):
         mine = load_trades(int(row["sweep_id"]), int(row["combo_id"]), db)
         assert len(mine) > 0
         assert set(mine["combo_id"]) == {row["combo_id"]}

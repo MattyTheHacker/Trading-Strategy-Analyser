@@ -27,7 +27,7 @@ import pandas as pd
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from nqbt import archetypes, logsetup, propaccount, sessions, splice, stats
+from nqbt import archetypes, dataframes, logsetup, propaccount, sessions, splice, stats
 from tools.campaign_holdout import held_out
 from tools.campaign_montecarlo import LABEL_COLUMNS
 from tools.campaign_null import stored_rows
@@ -245,8 +245,9 @@ def last_whole_months(days: DateArray, count: int) -> tuple[pd.Period, ...]:
 def first_trading_day(days: DateArray, month: pd.Period) -> dt.date:
     """Return the first trading day in ``month`` that the window holds."""
     index: int = int(np.searchsorted(days, np.datetime64(month.start_time.date(), "D"), side="left"))
+    first_day: pd.Timestamp = pd.Timestamp(days[index])
 
-    return pd.Timestamp(days[index]).date()
+    return first_day.date()
 
 
 def cash_flows(result: propaccount.PropReplay | propaccount.BookReplay) -> list[tuple[dt.date, float]]:
@@ -440,7 +441,7 @@ def replay_shortlist(
 ) -> pd.DataFrame:
     """Replay every shortlisted configuration through every rule set, one row each."""
     replayed: list[dict[str, object]] = []
-    for _, row in rows.iterrows():
+    for _, row in dataframes.rows(rows):
         log: pd.DataFrame = logs.get(log_key(row), pd.DataFrame())
         if log.empty:
             logger.warning(
@@ -486,7 +487,7 @@ def at_quantity(rows: pd.DataFrame, archetype: archetypes.Archetype, quantity: i
     A refusal is named rather than dropped: InsideBarTrailing's 0.6 split leaves no second lot
     below three contracts, and a bracket with several targets needs a contract for each.
     """
-    takes: list[bool] = [takes_quantity(row, archetype, quantity) for _, row in rows.iterrows()]
+    takes: list[bool] = [takes_quantity(row, archetype, quantity) for _, row in dataframes.rows(rows)]
 
     return rows.loc[takes].assign(order_quantity=quantity)
 
@@ -495,7 +496,7 @@ def with_own_profit_factor(rows: pd.DataFrame, logs: Mapping[tuple[int, int], pd
     """Return the rows with ``profit_factor`` read off their re-run logs rather than the stored size's."""
     measured: list[float] = [
         stats.summarise(logs[log_key(row)]).profit_factor if log_key(row) in logs else float("nan")
-        for _, row in rows.iterrows()
+        for _, row in dataframes.rows(rows)
     ]
 
     return rows.assign(profit_factor=measured)
@@ -614,7 +615,7 @@ def logs_as_stored(
     """Key each configuration's one log by the contract count it was stored at."""
     return {
         log_key(row): {int(row["order_quantity"]): logs[log_key(row)]}
-        for _, row in rows.iterrows()
+        for _, row in dataframes.rows(rows)
         if log_key(row) in logs
     }
 
@@ -714,7 +715,7 @@ def replay_books(
     """
     counts: list[int] = sorted({1, *sizes})
     replayed: list[dict[str, object]] = []
-    for _, row in rows.iterrows():
+    for _, row in dataframes.rows(rows):
         sized: Mapping[int, pd.DataFrame] = logs.get(log_key(row), {})
         if not sized or any(log.empty for log in sized.values()):
             logger.warning("  sweep %-4d combo %-6d has no log at every size the book trades", *log_key(row))
