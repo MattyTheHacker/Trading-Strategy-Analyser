@@ -31,7 +31,7 @@ dev = [
     "ruff==0.17.7",
     "mypy==2.4.1",
     "pandas-stubs==3.1.2.261202",
-    "pymarkdownlnt==0.9.42",
+    "pymarkdownlnt==0.9.43",
     "mdformat-gfm==1.0.0",
     "mdformat-frontmatter==2.2.0",
     "libcst==1.9.0",
