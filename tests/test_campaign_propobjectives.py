@@ -52,7 +52,7 @@ START = dt.date(2024, 1, 2)
 
 def days_from(start: dt.date, n: int) -> DateArray:
     """Build a calendar of ``n`` consecutive trading days, so a count of days is a count of dates."""
-    return np.datetime64(start, "D") + np.arange(n).astype("timedelta64[D]")
+    return np.datetime64(start, "D") + np.arange(n)
 
 
 def leg_log(daily: list[float]) -> pd.DataFrame:

@@ -407,7 +407,7 @@ def family_wise(table: pd.DataFrame) -> pd.DataFrame:
     if not standardised:
         return widened
 
-    rows: list[object] = list(standardised)
+    rows = pd.Index(list(standardised))
     observed_z: FloatArray = np.array([standardised[index][0] for index in rows])
     widened.loc[rows, EXCESS_Z] = observed_z
     widened.loc[rows, FAMILY_P] = randomentry.family_wise_p(
