@@ -34,7 +34,7 @@ dev = [
     "pymarkdownlnt==0.9.43",
     "mdformat-gfm==1.0.0",
     "mdformat-frontmatter==2.2.0",
-    "libcst==1.9.0",
+    "libcst==1.10.0",
 ]
 
 
