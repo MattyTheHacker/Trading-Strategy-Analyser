@@ -46,8 +46,6 @@ __all__ = [
     "PRESETS",
     "REQUIRED_COLUMNS",
     "SIZE_TOLERANCE",
-    "TOPSTEP_50K",
-    "TOPSTEP_150K",
     "TPT_25K",
     "TPT_25K_PRO",
     "TPT_25K_TEST",
@@ -617,88 +615,6 @@ APEX_150K_INTRADAY = _apex(
 )
 
 
-def _topstep(
-    balance: float,
-    *,
-    target: float,
-    drawdown: float,
-    monthly_fee: float,
-    contracts: float,
-    scaling_plan: tuple[ScalingTier, ...],
-    payout_cap: float,
-) -> LinkedAccount:
-    """Build TopStep's Trading Combine and the Express Funded Account its pass opens, at one size."""
-    size: str = f"TopStep {balance / 1_000:.0f}K"
-    combine: PropAccount = PropAccount(
-        name=f"{size} Combine",
-        rules=AccountRules(
-            starting_balance=balance,
-            profit_target=target,
-            trailing_threshold=drawdown,
-            trail_basis=TrailBasis.END_OF_DAY,
-            trail_breach=EquityBasis.UNREALISED,
-            trail_lock=TrailLock.AT_STARTING_BALANCE,
-            consistency_ratio=0.55,
-            minimum_trading_days=2,
-            withdrawal_threshold=drawdown,
-            profit_split=0.90,
-            max_contracts=contracts,
-        ),
-        fees=AccountFees(monthly_fee=monthly_fee, activation_fee=149.0, monthly_fee_ends_at_pass=True),
-    )
-    express: PropAccount = PropAccount(
-        name=f"{size} XFA",
-        rules=AccountRules(
-            starting_balance=balance,
-            profit_target=0.0,
-            trailing_threshold=drawdown,
-            trail_basis=TrailBasis.END_OF_DAY,
-            trail_breach=EquityBasis.UNREALISED,
-            trail_lock=TrailLock.AT_STARTING_BALANCE,
-            profit_split=0.90,
-            max_contracts=contracts,
-            scaling_plan=scaling_plan,
-            payout_days=5,
-            payout_day_profit=150.0,
-            payout_profit_goal=0.01,
-            payout_share=0.50,
-            payout_cap=payout_cap,
-            payout_minimum=125.0,
-            floor_locks_at_payout=True,
-        ),
-        fees=AccountFees(evaluation_fee=149.0),
-    )
-
-    return LinkedAccount(name=f"{size} Combine+XFA", evaluation=combine, funded=express)
-
-
-TOPSTEP_50K = _topstep(
-    50_000.0,
-    target=3_000.0,
-    drawdown=2_000.0,
-    monthly_fee=49.0,
-    contracts=5.0,
-    scaling_plan=(ScalingTier(0.0, 2.0), ScalingTier(1_500.0, 3.0), ScalingTier(2_000.0, 5.0)),
-    payout_cap=2_000.0,
-)
-
-TOPSTEP_150K = _topstep(
-    150_000.0,
-    target=9_000.0,
-    drawdown=4_500.0,
-    monthly_fee=199.0,
-    contracts=15.0,
-    scaling_plan=(
-        ScalingTier(0.0, 3.0),
-        ScalingTier(1_500.0, 4.0),
-        ScalingTier(2_000.0, 5.0),
-        ScalingTier(3_000.0, 10.0),
-        ScalingTier(4_500.0, 15.0),
-    ),
-    payout_cap=5_000.0,
-)
-
-
 LUCID_LOCK_BUFFER = 100.0
 """Dollars above the starting balance every Lucid floor locks at, and that its buffer adds."""
 
@@ -1000,8 +916,6 @@ LINKED_PRESETS: dict[str, LinkedAccount] = {
         APEX_50K_INTRADAY,
         APEX_150K_EOD,
         APEX_150K_INTRADAY,
-        TOPSTEP_50K,
-        TOPSTEP_150K,
         LUCIDPRO_50K,
         LUCIDPRO_150K,
         LUCIDFLEX_50K,

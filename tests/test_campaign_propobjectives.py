@@ -321,13 +321,13 @@ def selection_frame() -> pd.DataFrame:
 
 
 def test_each_preset_is_shortlisted_by_the_control_and_by_every_objective_it_answers() -> None:
-    accounts = [APEX_EVALUATION, propaccount.TPT_50K_PRO, propaccount.TOPSTEP_50K.evaluation]
+    accounts = [APEX_EVALUATION, propaccount.TPT_50K_PRO, propaccount.LUCIDFLEX_50K.evaluation]
     chosen = shortlists(selection_frame(), accounts, top=2)
 
     by_account = chosen.groupby("account_name")["ranked_by"].unique()
     assert set(by_account[APEX_EVALUATION.name]) == {CONTROL, "pass_rate", "fees_per_pass", "days_to_payout"}
     assert set(by_account["TakeProfitTrader 50K PRO"]) == {CONTROL, "funded_days"}
-    assert "TopStep 50K Combine" not in by_account.index, "a preset with nothing measured has no shortlist"
+    assert "LucidFlex 50K Evaluation" not in by_account.index, "an unmeasured preset has no shortlist"
     assert chosen.groupby(["account_name", "ranked_by"]).size().max() == 2
 
 
@@ -347,7 +347,7 @@ def test_each_objective_shortlists_the_configurations_it_ranks_best() -> None:
 
 
 def test_no_preset_with_a_measure_means_no_shortlist_rather_than_an_empty_row() -> None:
-    assert shortlists(selection_frame(), [propaccount.TOPSTEP_50K.evaluation], top=2).empty
+    assert shortlists(selection_frame(), [propaccount.LUCIDFLEX_50K.evaluation], top=2).empty
 
 
 # -- the verdict -------------------------------------------------------------------------------
