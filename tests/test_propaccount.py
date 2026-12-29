@@ -821,6 +821,21 @@ def test_the_qualifying_days_start_again_after_each_payout() -> None:
     assert [taken.day for taken in run.withdrawals] == [dt.date(2024, 1, 3), dt.date(2024, 1, 5)]
 
 
+def test_a_payout_waits_its_calendar_days_from_the_first_trade_and_from_each_payout() -> None:
+    """First traded on 2 January, so four days' wait pays on the 6th and then on the 10th."""
+    log = leg_log([(day, 1_200.0, 1.0) for day in range(10)])
+    run = propaccount.replay(log, funded_account(payout_wait_days=4)).runs[0]
+
+    assert [taken.day for taken in run.withdrawals] == [dt.date(2024, 1, 6), dt.date(2024, 1, 10)]
+
+
+def test_the_payout_wait_counts_days_nothing_was_traded_on() -> None:
+    log = leg_log([(0, 1_200.0, 1.0), (3, 100.0, 1.0), (4, 100.0, 1.0)])
+    run = propaccount.replay(log, funded_account(payout_wait_days=4)).runs[0]
+
+    assert [taken.day for taken in run.withdrawals] == [dt.date(2024, 1, 6)]
+
+
 def test_a_payout_takes_no_more_than_its_share_of_the_profit() -> None:
     log = leg_log([(0, 3_000.0, 1.0)])
     run = propaccount.replay(log, funded_account(withdrawal_threshold=0.0, payout_share=0.5)).runs[0]
@@ -1195,12 +1210,12 @@ def test_an_apex_evaluation_that_has_not_passed_in_thirty_days_buys_another() ->
 # Lucid's published rows: size, profit target, maximum loss limit, the largest position, and the
 # one-time evaluation fee with the coupon applied.
 LUCID_TABLE = [
-    (propaccount.LUCIDPRO_50K, 50_000.0, 3_000.0, 2_000.0, 4.0, 140.40),
-    (propaccount.LUCIDPRO_150K, 150_000.0, 9_000.0, 4_500.0, 10.0, 300.50),
-    (propaccount.LUCIDFLEX_50K, 50_000.0, 3_000.0, 2_000.0, 4.0, 105.20),
-    (propaccount.LUCIDFLEX_150K, 150_000.0, 9_000.0, 4_500.0, 10.0, 295.40),
-    (propaccount.LUCIDDAILY_50K, 50_000.0, 3_000.0, 2_000.0, 4.0, 125.20),
-    (propaccount.LUCIDDAILY_150K, 150_000.0, 9_000.0, 4_500.0, 10.0, 280.50),
+    (propaccount.LUCIDPRO_50K, 50_000.0, 3_000.0, 2_000.0, 4.0, 157.10),
+    (propaccount.LUCIDPRO_150K, 150_000.0, 9_000.0, 4_500.0, 10.0, 309.31),
+    (propaccount.LUCIDFLEX_50K, 50_000.0, 3_000.0, 2_000.0, 4.0, 124.90),
+    (propaccount.LUCIDFLEX_150K, 150_000.0, 9_000.0, 4_500.0, 10.0, 273.26),
+    (propaccount.LUCIDDAILY_50K, 50_000.0, 3_000.0, 2_000.0, 4.0, 120.50),
+    (propaccount.LUCIDDAILY_150K, 150_000.0, 9_000.0, 4_500.0, 10.0, 260.12),
 ]
 
 
@@ -1239,12 +1254,81 @@ def test_lucid_s_three_funded_accounts_pay_out_by_three_different_rules() -> Non
         0.40,
         500.0,
     )
+    assert pro.max_payouts == 5
     assert (flex.withdrawal_threshold, flex.payout_share, flex.max_payouts) == (0.0, 0.50, 5)
     assert flex.floor_locks_at_payout
     assert flex.scaling_plan[-1].contracts == flex.max_contracts
     assert daily.trail_basis is TrailBasis.INTRADAY
     assert (daily.daily_profit_cap, daily.payout_cap) == (8_000.0, 0.0)
     assert {pro.trail_basis, flex.trail_basis} == {TrailBasis.END_OF_DAY}
+
+
+def test_a_lucid_evaluation_ships_at_its_standard_consistency() -> None:
+    """The 50% rule LucidFlex and LucidDaily also sell is an add-on, and LucidPro has none."""
+    assert propaccount.LUCIDPRO_50K.evaluation.rules.consistency_ratio == 0.0
+    for pair in (
+        propaccount.LUCIDFLEX_50K,
+        propaccount.LUCIDFLEX_150K,
+        propaccount.LUCIDDAILY_50K,
+        propaccount.LUCIDDAILY_150K,
+    ):
+        assert pair.evaluation.rules.consistency_ratio == 0.40
+
+
+# MyFundedFutures' published 50K rows: evaluation fee with the standing coupon applied, largest
+# position, trader's share, and the evaluation's consistency and minimum days.
+MFF_TABLE = [
+    (propaccount.MFF_BUILDER_50K, 107.0, 4.0, 0.80, 0.0, 0),
+    (propaccount.MFF_RAPID_EOD_50K, 192.50, 3.0, 0.90, 0.30, 4),
+    (propaccount.MFF_PRO_50K, 185.50, 3.0, 0.80, 0.50, 2),
+]
+
+
+@pytest.mark.parametrize(
+    ("pair", "fee", "contracts", "split", "consistency", "days"),
+    MFF_TABLE,
+    ids=lambda value: getattr(value, "name", value),
+)
+def test_an_mff_pair_carries_its_published_row(  # one argument per column of the table
+    pair: LinkedAccount,
+    fee: float,
+    contracts: float,
+    split: float,
+    consistency: float,
+    days: int,
+) -> None:
+    evaluation, held = pair.evaluation.rules, pair.funded.rules
+
+    assert (evaluation.profit_target, held.profit_target) == (3_000.0, 0.0)
+    assert (evaluation.consistency_ratio, evaluation.minimum_trading_days) == (consistency, days)
+    assert pair.evaluation.fees == AccountFees(evaluation_fee=fee)
+    assert pair.funded.fees == AccountFees(), "MyFundedFutures charges nothing to activate"
+    for rules in (evaluation, held):
+        assert (rules.starting_balance, rules.trailing_threshold) == (50_000.0, 2_000.0)
+        assert (rules.trail_basis, rules.trail_breach) == (TrailBasis.END_OF_DAY, EquityBasis.UNREALISED)
+        assert rules.trail_lock_buffer == propaccount.MFF_LOCK_BUFFER
+        assert (rules.max_contracts, rules.profit_split) == (contracts, split)
+
+
+def test_mff_s_three_funded_accounts_pay_out_by_three_different_rules() -> None:
+    builder = propaccount.MFF_BUILDER_50K.funded.rules
+    rapid = propaccount.MFF_RAPID_EOD_50K.funded.rules
+    pro = propaccount.MFF_PRO_50K.funded.rules
+
+    assert {rules.withdrawal_threshold for rules in (builder, rapid, pro)} == {2_100.0}
+    assert (builder.payout_days, builder.payout_consistency, builder.payout_profit_goal) == (2, 0.50, 500.0)
+    assert (builder.payout_cap, builder.payout_minimum, builder.max_payouts) == (2_000.0, 500.0, 5)
+    assert (rapid.payout_profit_goal, rapid.payout_minimum, rapid.payout_cap) == (500.0, 500.0, 0.0)
+    assert rapid.daily_profit_cap == 10_000.0
+    assert (pro.payout_wait_days, pro.payout_minimum, pro.max_payouts) == (14, 1_000.0, 3)
+
+
+def test_only_mff_s_builder_pauses_the_day_on_a_loss() -> None:
+    for rules in (propaccount.MFF_BUILDER_50K.evaluation.rules, propaccount.MFF_BUILDER_50K.funded.rules):
+        assert (rules.daily_loss_limit, rules.on_daily_breach) == (1_000.0, DailyBreach.LOCKOUT)
+
+    for pair in (propaccount.MFF_RAPID_EOD_50K, propaccount.MFF_PRO_50K):
+        assert pair.evaluation.rules.daily_loss_limit == pair.funded.rules.daily_loss_limit == 0.0
 
 
 def test_a_preset_is_found_by_name_case_insensitively() -> None:

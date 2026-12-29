@@ -43,6 +43,10 @@ __all__ = [
     "LUCIDPRO_50K",
     "LUCIDPRO_150K",
     "LUCID_LOCK_BUFFER",
+    "MFF_BUILDER_50K",
+    "MFF_LOCK_BUFFER",
+    "MFF_PRO_50K",
+    "MFF_RAPID_EOD_50K",
     "PRESETS",
     "REQUIRED_COLUMNS",
     "SIZE_TOLERANCE",
@@ -288,6 +292,9 @@ class AccountRules:
 
     payout_day_profit: float = 0.0
     """What a day must make to count toward :attr:`payout_days`. ``0.0`` counts every day traded."""
+
+    payout_wait_days: int = 0
+    """Calendar days a payout waits after the first day traded, and after each payout. ``0`` disables it."""
 
     payout_consistency: float = 0.0
     """Largest share of the profit since the last payout one day may contribute. ``0.0`` disables it."""
@@ -663,8 +670,8 @@ def _lucid_evaluation(
     )
 
 
-def _lucid_pair(evaluation: PropAccount, funded: AccountRules) -> LinkedAccount:
-    """Link a Lucid evaluation to the funded account its pass opens."""
+def _funded_pair(evaluation: PropAccount, funded: AccountRules) -> LinkedAccount:
+    """Link an evaluation to the funded account its pass opens, which charges nothing to open."""
     size: str = evaluation.name.removesuffix(" Evaluation")
     held: PropAccount = PropAccount(name=f"{size} Funded", rules=funded)
 
@@ -681,7 +688,7 @@ def _lucidpro(
     profit_goal: float,
     payout_cap: float,
 ) -> LinkedAccount:
-    """Build LucidPro: a buffer, a per-cycle profit goal and 40% consistency at each payout."""
+    """Build LucidPro: a buffer, 40% consistency at each payout, and five payouts before live."""
     evaluation: PropAccount = _lucid_evaluation(
         "LucidPro", balance, target=target, drawdown=drawdown, contracts=contracts, consistency=0.0, fee=fee
     )
@@ -692,9 +699,10 @@ def _lucidpro(
         payout_profit_goal=profit_goal,
         payout_cap=payout_cap,
         payout_minimum=500.0,
+        max_payouts=5,
     )
 
-    return _lucid_pair(evaluation, funded)
+    return _funded_pair(evaluation, funded)
 
 
 def _lucidflex(
@@ -710,7 +718,7 @@ def _lucidflex(
 ) -> LinkedAccount:
     """Build LucidFlex: no buffer, half the profit per payout, and five payouts before live."""
     evaluation: PropAccount = _lucid_evaluation(
-        "LucidFlex", balance, target=target, drawdown=drawdown, contracts=contracts, consistency=0.50, fee=fee
+        "LucidFlex", balance, target=target, drawdown=drawdown, contracts=contracts, consistency=0.40, fee=fee
     )
     funded: AccountRules = dataclasses.replace(
         _lucid_rules(balance, drawdown, contracts),
@@ -725,7 +733,7 @@ def _lucidflex(
         max_payouts=5,
     )
 
-    return _lucid_pair(evaluation, funded)
+    return _funded_pair(evaluation, funded)
 
 
 def _luciddaily(
@@ -744,7 +752,7 @@ def _luciddaily(
         target=target,
         drawdown=drawdown,
         contracts=contracts,
-        consistency=0.50,
+        consistency=0.40,
         fee=fee,
     )
     funded: AccountRules = dataclasses.replace(
@@ -755,7 +763,7 @@ def _luciddaily(
         daily_profit_cap=daily_profit_cap,
     )
 
-    return _lucid_pair(evaluation, funded)
+    return _funded_pair(evaluation, funded)
 
 
 LUCIDPRO_50K = _lucidpro(
@@ -763,7 +771,7 @@ LUCIDPRO_50K = _lucidpro(
     target=3_000.0,
     drawdown=2_000.0,
     contracts=4.0,
-    fee=140.40,
+    fee=157.10,
     profit_goal=500.0,
     payout_cap=2_000.0,
 )
@@ -772,7 +780,7 @@ LUCIDPRO_150K = _lucidpro(
     target=9_000.0,
     drawdown=4_500.0,
     contracts=10.0,
-    fee=300.50,
+    fee=309.31,
     profit_goal=1_000.0,
     payout_cap=3_000.0,
 )
@@ -781,7 +789,7 @@ LUCIDFLEX_50K = _lucidflex(
     target=3_000.0,
     drawdown=2_000.0,
     contracts=4.0,
-    fee=105.20,
+    fee=124.90,
     scaling_plan=(ScalingTier(0.0, 2.0), ScalingTier(1_000.0, 3.0), ScalingTier(2_000.0, 4.0)),
     day_profit=150.0,
     payout_cap=2_000.0,
@@ -791,7 +799,7 @@ LUCIDFLEX_150K = _lucidflex(
     target=9_000.0,
     drawdown=4_500.0,
     contracts=10.0,
-    fee=295.40,
+    fee=273.26,
     scaling_plan=(
         ScalingTier(0.0, 4.0),
         ScalingTier(1_000.0, 5.0),
@@ -803,10 +811,79 @@ LUCIDFLEX_150K = _lucidflex(
     payout_cap=3_000.0,
 )
 LUCIDDAILY_50K = _luciddaily(
-    50_000.0, target=3_000.0, drawdown=2_000.0, contracts=4.0, fee=125.20, daily_profit_cap=8_000.0
+    50_000.0, target=3_000.0, drawdown=2_000.0, contracts=4.0, fee=120.50, daily_profit_cap=8_000.0
 )
 LUCIDDAILY_150K = _luciddaily(
-    150_000.0, target=9_000.0, drawdown=4_500.0, contracts=10.0, fee=280.50, daily_profit_cap=12_000.0
+    150_000.0, target=9_000.0, drawdown=4_500.0, contracts=10.0, fee=260.12, daily_profit_cap=12_000.0
+)
+
+MFF_LOCK_BUFFER = 100.0
+"""Dollars above the starting balance every MyFundedFutures floor locks at, and that its buffer adds."""
+
+_MFF_50K = AccountRules(
+    starting_balance=50_000.0,
+    profit_target=0.0,
+    trailing_threshold=2_000.0,
+    trail_basis=TrailBasis.END_OF_DAY,
+    trail_breach=EquityBasis.UNREALISED,
+    trail_lock=TrailLock.ABOVE_STARTING_BALANCE,
+    trail_lock_buffer=MFF_LOCK_BUFFER,
+    withdrawal_threshold=2_000.0 + MFF_LOCK_BUFFER,
+)
+"""The drawdown and buffer every MyFundedFutures 50K account shares, before its own rules."""
+
+
+def _mff_50k(plan: str, *, fee: float, evaluation: AccountRules, funded: AccountRules) -> LinkedAccount:
+    """Build one MyFundedFutures 50K plan, whose evaluation charges once and nothing to activate."""
+    return _funded_pair(
+        PropAccount(
+            name=f"MFF {plan} 50K Evaluation", rules=evaluation, fees=AccountFees(evaluation_fee=fee)
+        ),
+        funded,
+    )
+
+
+_MFF_BUILDER_50K = dataclasses.replace(
+    _MFF_50K,
+    daily_loss_limit=1_000.0,
+    on_daily_breach=DailyBreach.LOCKOUT,
+    profit_split=0.80,
+    max_contracts=4.0,
+)
+_MFF_RAPID_EOD_50K = dataclasses.replace(_MFF_50K, profit_split=0.90, max_contracts=3.0)
+_MFF_PRO_50K = dataclasses.replace(_MFF_50K, profit_split=0.80, max_contracts=3.0)
+
+MFF_BUILDER_50K = _mff_50k(
+    "Builder",
+    fee=107.0,
+    evaluation=dataclasses.replace(_MFF_BUILDER_50K, profit_target=3_000.0),
+    funded=dataclasses.replace(
+        _MFF_BUILDER_50K,
+        payout_days=2,
+        payout_consistency=0.50,
+        payout_profit_goal=500.0,
+        payout_cap=2_000.0,
+        payout_minimum=500.0,
+        max_payouts=5,
+    ),
+)
+MFF_RAPID_EOD_50K = _mff_50k(
+    "Rapid EOD",
+    fee=192.50,
+    evaluation=dataclasses.replace(
+        _MFF_RAPID_EOD_50K, profit_target=3_000.0, consistency_ratio=0.30, minimum_trading_days=4
+    ),
+    funded=dataclasses.replace(
+        _MFF_RAPID_EOD_50K, payout_profit_goal=500.0, payout_minimum=500.0, daily_profit_cap=10_000.0
+    ),
+)
+MFF_PRO_50K = _mff_50k(
+    "Pro",
+    fee=185.50,
+    evaluation=dataclasses.replace(
+        _MFF_PRO_50K, profit_target=3_000.0, consistency_ratio=0.50, minimum_trading_days=2
+    ),
+    funded=dataclasses.replace(_MFF_PRO_50K, payout_wait_days=14, payout_minimum=1_000.0, max_payouts=3),
 )
 
 TPT_25K_TEST = PropAccount(
@@ -922,6 +999,9 @@ LINKED_PRESETS: dict[str, LinkedAccount] = {
         LUCIDFLEX_150K,
         LUCIDDAILY_50K,
         LUCIDDAILY_150K,
+        MFF_BUILDER_50K,
+        MFF_RAPID_EOD_50K,
+        MFF_PRO_50K,
         TPT_25K,
         TPT_50K,
         TPT_150K,
@@ -1155,6 +1235,9 @@ class _AccountState:
     floor_locked: bool = False
     cycle_start: float = 0.0
     """The balance the current payout cycle opened on."""
+
+    cycle_opened: dt.date | None = None
+    """The first day traded, then the day of the last payout."""
 
     passed_on: dt.date | None = None
     first_withdrawal_on: dt.date | None = None
@@ -1703,6 +1786,9 @@ def _trade_one_day(
     state.days_traded += 1
     state.daily.append(state.day_realised)
     state.cycle_daily.append(state.day_realised)
+    if state.cycle_opened is None:
+        state.cycle_opened = _as_date(table.days[day])
+
     if outcome is not Outcome.SURVIVED:
         return outcome
 
@@ -1809,14 +1895,14 @@ def _consistent(daily: list[float], profit: float, ratio: float) -> bool:
 
 def _withdraw(table: _TradeTable, day: int, rules: AccountRules, state: _AccountState) -> None:
     """Take the largest payout the rules allow above the safety net, once the account has passed."""
-    if state.passed_on is None or not _payout_due(rules, state):
+    taken_on: dt.date = _as_date(table.days[day])
+    if state.passed_on is None or not _payout_due(rules, state, taken_on):
         return
 
     excess: float = _payout_size(rules, state.balance - rules.starting_balance)
     if excess <= 0.0 or excess < rules.payout_minimum:
         return
 
-    taken_on: dt.date = _as_date(table.days[day])
     if state.first_withdrawal_on is None:
         state.first_withdrawal_on = taken_on
 
@@ -1826,12 +1912,16 @@ def _withdraw(table: _TradeTable, day: int, rules: AccountRules, state: _Account
     state.payout += payout
     state.withdrawals.append(Withdrawal(taken_on, excess, payout))
     state.cycle_start = state.balance
+    state.cycle_opened = taken_on
     state.cycle_daily = []
     state.floor_locked = state.floor_locked or rules.floor_locks_at_payout
 
 
-def _payout_due(rules: AccountRules, state: _AccountState) -> bool:
+def _payout_due(rules: AccountRules, state: _AccountState, today: dt.date) -> bool:
     """Return whether the days since the last payout meet every condition a payout needs."""
+    if state.cycle_opened is not None and (today - state.cycle_opened).days < rules.payout_wait_days:
+        return False
+
     profit: float = state.balance - state.cycle_start
     if rules.payout_profit_goal > 0.0 and profit < rules.payout_profit_goal:
         return False
