@@ -804,6 +804,10 @@ Built one side at a time at §M19.2, and closed there: the two-sided form is not
 
 **Pre-registered and not a candidate: unfiltered it fails gate 2 at all three levels, no cell beats a matched random entry on 100 held-out trades, no level and bar size beats a level placed at random, and gate 4 did not run**: [`docs/findings/m66-1-failed-break-swept.md`](findings/m66-1-failed-break-swept.md).
 
+### M67 — the recommended cells on Lucid's corrected rules and MyFundedFutures, flat by each firm's closing time ([#440])
+
+**InsideBarTrailing's midday cell still leads and LucidFlex 50K is still its account, at a median +$8,292 with all 20 configurations ahead; MyFundedFutures' Builder 50K is second at +$5,967, and closing early barely moves this cell's typical configuration while costing OpeningRange's about $530**: [`docs/findings/m67-prop-closing-times.md`](findings/m67-prop-closing-times.md).
+
 ### The November 2026 NT8 sim: 21 of 21 trades match, and one was skipped ([#350])
 
 **Over three sessions every sim trade matches the backtests on its entry bar and no account held past a close, but the whole-session account skipped one trade for a reason the data cannot settle**: [`docs/findings/nt8-sim-november-2026.md`](findings/nt8-sim-november-2026.md).
