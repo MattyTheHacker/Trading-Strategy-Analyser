@@ -1192,54 +1192,6 @@ def test_an_apex_evaluation_that_has_not_passed_in_thirty_days_buys_another() ->
     assert result.fees_paid == pytest.approx(2 * 47.20)
 
 
-# TopStep's published rows: size, profit target, maximum loss limit, monthly fee, the largest
-# position, and the Standard path's largest payout.
-TOPSTEP_TABLE = [
-    (propaccount.TOPSTEP_50K, 50_000.0, 3_000.0, 2_000.0, 49.0, 5.0, 2_000.0),
-    (propaccount.TOPSTEP_150K, 150_000.0, 9_000.0, 4_500.0, 199.0, 15.0, 5_000.0),
-]
-
-
-@pytest.mark.parametrize(
-    ("pair", "balance", "target", "drawdown", "monthly", "contracts", "cap"),
-    TOPSTEP_TABLE,
-    ids=lambda value: getattr(value, "name", value),
-)
-def test_a_topstep_pair_carries_its_published_row(  # one argument per column of the table
-    pair: LinkedAccount,
-    balance: float,
-    target: float,
-    drawdown: float,
-    monthly: float,
-    contracts: float,
-    cap: float,
-) -> None:
-    combine, express = pair.evaluation.rules, pair.funded.rules
-
-    assert combine.starting_balance == express.starting_balance == balance
-    assert combine.profit_target == target
-    assert combine.trailing_threshold == express.trailing_threshold == drawdown
-    assert pair.evaluation.fees.monthly_fee == monthly
-    assert combine.max_contracts == express.max_contracts == express.scaling_plan[-1].contracts == contracts
-    assert express.payout_cap == cap
-
-
-@pytest.mark.parametrize("pair", [row[0] for row in TOPSTEP_TABLE], ids=lambda a: a.name)
-def test_topstep_s_express_account_pays_half_its_balance_and_locks_its_floor_there(
-    pair: LinkedAccount,
-) -> None:
-    combine, express = pair.evaluation, pair.funded
-
-    assert combine.rules.consistency_ratio == 0.55
-    assert combine.fees.monthly_fee_ends_at_pass
-    assert combine.fees.activation_fee == 149.0
-    assert (express.rules.payout_days, express.rules.payout_day_profit) == (5, 150.0)
-    assert express.rules.payout_share == 0.50
-    assert express.rules.floor_locks_at_payout
-    assert combine.rules.profit_split == express.rules.profit_split == 0.90
-    assert combine.rules.daily_loss_limit == express.rules.daily_loss_limit == 0.0, "optional, and off"
-
-
 # Lucid's published rows: size, profit target, maximum loss limit, the largest position, and the
 # one-time evaluation fee with the coupon applied.
 LUCID_TABLE = [
@@ -1297,7 +1249,7 @@ def test_lucid_s_three_funded_accounts_pay_out_by_three_different_rules() -> Non
 
 def test_a_preset_is_found_by_name_case_insensitively() -> None:
     assert propaccount.preset("apex 50k eod pa") is propaccount.APEX_50K_EOD.funded
-    assert propaccount.preset("  TopStep 150K Combine ") is propaccount.TOPSTEP_150K.evaluation
+    assert propaccount.preset("  LucidFlex 150K Evaluation ") is propaccount.LUCIDFLEX_150K.evaluation
 
 
 def test_an_unknown_preset_names_the_ones_that_exist() -> None:
@@ -1498,8 +1450,8 @@ def test_the_activation_fee_falls_on_the_day_of_the_pass() -> None:
 
 
 def test_a_fee_that_costs_nothing_is_not_charged() -> None:
-    """TopStep charges no entry fee, so its only charge on the opening day is the month."""
-    run = propaccount.replay(leg_log([(0, -100.0, 1.0)]), propaccount.TOPSTEP_50K).runs[0]
+    """TakeProfitTrader charges no entry fee, so its only charge on the opening day is the month."""
+    run = propaccount.replay(leg_log([(0, -100.0, 1.0)]), propaccount.TPT_50K).runs[0]
 
     assert [charge.kind for charge in run.charges] == [FeeKind.MONTHLY]
 

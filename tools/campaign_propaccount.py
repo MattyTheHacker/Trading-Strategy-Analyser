@@ -69,10 +69,8 @@ REPORTED = (
 DEFAULT_PRESETS = (
     "Apex 50K Intraday Evaluation+PA",
     "Apex 150K Intraday Evaluation+PA",
-    "TopStep 50K Combine+XFA",
-    "TopStep 150K Combine+XFA",
 )
-"""Which rule sets a run reports unless ``--preset`` says otherwise: the firms and sizes §M28.13 read."""
+"""Which rule sets a run reports unless ``--preset`` says otherwise: Apex at the sizes §M28.13 read."""
 
 ALL = "all"
 """The ``--preset`` value standing for :data:`EVERY_PRESET`."""

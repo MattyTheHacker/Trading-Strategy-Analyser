@@ -326,7 +326,7 @@ def test_a_row_with_no_stored_log_is_skipped_rather_than_replayed(stocked: Path)
 
 def test_every_configuration_meets_every_rule_set(stocked: Path) -> None:
     rows = pd.DataFrame([stored_row(), stored_row(combo_id=COMBO_ID)])
-    accounts = [apex(), propaccount.preset("TopStep 150K Combine")]
+    accounts = [apex(), propaccount.preset("LucidFlex 150K Evaluation")]
     table = replay_shortlist(rows, stored_logs(rows, stocked), accounts, 5)
     assert len(table) == len(rows) * len(accounts)
 
@@ -640,13 +640,11 @@ def test_all_means_every_linked_pair() -> None:
     assert set(DEFAULT_PRESETS) <= set(EVERY_PRESET)
 
 
-def test_the_default_is_the_four_linked_pairs_the_gates_read() -> None:
+def test_the_default_is_the_two_linked_pairs_the_gates_read() -> None:
     """``campaign_gates.py``'s prop read imports it, so widening it would widen that read too."""
     assert DEFAULT_PRESETS == (
         "Apex 50K Intraday Evaluation+PA",
         "Apex 150K Intraday Evaluation+PA",
-        "TopStep 50K Combine+XFA",
-        "TopStep 150K Combine+XFA",
     )
     assert all(
         isinstance(propaccount.account_named(name), propaccount.LinkedAccount) for name in DEFAULT_PRESETS
