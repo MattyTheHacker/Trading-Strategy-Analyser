@@ -447,6 +447,56 @@ def test_rerun_builds_the_logs_rather_than_reading_a_stored_one(
     assert run_main(monkeypatch, pd.DataFrame([stored_row()]), empty, "--rerun") == 0
 
 
+def test_flat_by_checks_the_stored_rows_then_re_runs_at_the_firms_time(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The row's own 1.236 belongs to trades held past the firm's close, so the log's figure replaces it."""
+    asked: list[object] = []
+    log = trade_log()
+
+    def flattened(
+        _name: str, _rows: pd.DataFrame, root: str, *, require_stored: bool, flat_by: dt.time
+    ) -> tuple[dict[tuple[int, int], pd.DataFrame], pd.DataFrame]:
+        assert not require_stored, "a log flattened early was held to figures from another flatten"
+        asked.append(flat_by)
+
+        return {KEY: log}, pd.DataFrame([{"root": root, "resolution": 5, "rows": 1}])
+
+    monkeypatch.setattr(campaign_propaccount, "refuse_unreproduced", lambda *_: asked.append("checked"))
+    monkeypatch.setattr(campaign_propaccount, "logs_for", flattened)
+    monkeypatch.setattr(campaign_propaccount, "stored_logs", lambda *_: pytest.fail("read a stored log"))
+    out = tmp_path / "prop"
+    argv = ["--flat-by", "16:10", "--out", str(out)]
+    rows = pd.DataFrame([stored_row()])
+
+    assert run_main(monkeypatch, rows, tmp_path / "OpeningRange.duckdb", *argv) == 0
+    assert asked == ["checked", dt.time(16, 10)]
+    held_pf = pd.read_csv(out / "replays.csv")["held_pf"].tolist()
+    assert held_pf == pytest.approx([stats.summarise(log).profit_factor])
+
+
+@pytest.mark.parametrize(
+    ("argv", "said"),
+    [
+        (["--flat-by", "17:30"], "already closed"),
+        (["--flat-by", "ten past four"], "HH:MM"),
+        (["--flat-by", "16:10", "--quantities", "4"], "no --quantities"),
+        (["--flat-by", "16:10", "--book-sizes", "2", "--book-quantities", "4"], "no --quantities"),
+    ],
+)
+def test_a_flat_time_nothing_could_honour_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    stocked: Path,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    said: str,
+) -> None:
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, pd.DataFrame([stored_row()]), stocked, *argv)
+
+    assert said in capsys.readouterr().err
+
+
 def test_the_shortlist_is_the_held_out_pair_and_never_the_window_that_chose_it(
     monkeypatch: pytest.MonkeyPatch,
     stocked: Path,

@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import sys
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pandas as pd
 
@@ -23,6 +23,9 @@ from nqbt import archetypes, context, dataframes, resample, splice
 from tools.campaign_null import series_moved, stored_for, stored_rows
 from tools.campaign_report import log_key
 from tools.campaign_shortlist import NET_PNL_TOLERANCE, rerun_group, source, swept_series, verify
+
+if TYPE_CHECKING:
+    from datetime import time
 
 logger = logging.getLogger(__name__)
 
@@ -124,12 +127,14 @@ def logs_for(
     root: str,
     *,
     require_stored: bool = True,
+    flat_by: time | None = None,
 ) -> tuple[dict[tuple[int, int], pd.DataFrame], pd.DataFrame]:
     """Return each shortlisted configuration's held-out log, keyed by its stored ids, and what it reproduced.
 
     Each block runs on the bars its rows were swept on, wherever those survive, and a row missing
-    its stored figures there is refused. Pass ``require_stored=False`` for rows resized away from
-    those figures, after :func:`refuse_unreproduced` has checked them at their stored size.
+    its stored figures there is refused. Pass ``require_stored=False`` for rows resized or, by
+    ``flat_by``, flattened away from those figures, after :func:`refuse_unreproduced` has checked
+    them as they were stored.
     """
     other_windows: list[str] = sorted(set(rows["window"]) - {HELD_OUT})
     if other_windows:
@@ -164,6 +169,7 @@ def logs_for(
             root,
             bar_minutes,
             context.PriceBasis.RAW,
+            flat_by=flat_by,
         ):
             if swept and require_stored:
                 verify(row, summary)

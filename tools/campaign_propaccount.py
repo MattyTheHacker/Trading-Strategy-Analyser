@@ -5,6 +5,8 @@
     uv run tools/campaign_propaccount.py --strategy OpeningRange --preset all --last-months 12
     uv run tools/campaign_propaccount.py --strategy InsideBarTrailing \
         --stratum phase=MIDDAY --resolution 5 --quantities 3 4 6 8
+    uv run tools/campaign_propaccount.py --strategy InsideBarTrailing \
+        --stratum phase=MIDDAY --resolution 5 --preset "MFF Pro 50K Evaluation+Funded" --flat-by 16:10
     uv run tools/campaign_propaccount.py --strategy OpeningRange --book-sizes 5 10 15 20 --stagger 5
 
 Nothing here is a ranking -- ``tools/README.md`` § "campaign_propaccount.py".
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import datetime as dt
 import logging
 import statistics
 import sys
@@ -44,7 +47,6 @@ from tools.campaign_swept import (
 )
 
 if TYPE_CHECKING:
-    import datetime as dt
     from collections.abc import Iterable, Mapping, Sequence
 
     from nqbt.arrays import DateArray
@@ -768,6 +770,40 @@ def show(title: str, frame: pd.DataFrame) -> None:
         logger.info("%s", frame.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
 
 
+def flat_time(text: str) -> dt.time:
+    """Parse ``--flat-by``: an Eastern clock time no later than the session's own close."""
+    try:
+        parsed: dt.time = dt.time.fromisoformat(text.strip())
+    except ValueError as unreadable:
+        msg: str = f"a flat time is HH:MM, Eastern; got {text!r}"
+        raise argparse.ArgumentTypeError(msg) from unreadable
+
+    if parsed > sessions.CME_US_INDEX_FUTURES_ETH.close_time:
+        msg = f"the session is already closed by {text}, Eastern"
+        raise argparse.ArgumentTypeError(msg)
+
+    return parsed
+
+
+def flattened_logs(
+    strategy: str,
+    rows: pd.DataFrame,
+    root: str,
+    flat_by: dt.time,
+) -> dict[tuple[int, int], pd.DataFrame]:
+    """Re-run the shortlist's held-out logs flat by a firm's own closing time, once it reproduces."""
+    refuse_unreproduced(strategy, rows, root)
+    logs: dict[tuple[int, int], pd.DataFrame]
+    rerun: pd.DataFrame
+    logs, rerun = logs_for(strategy, rows, root, require_stored=False, flat_by=flat_by)
+    show(
+        f"{strategy} {root} flat by {flat_by:%H:%M} Eastern -- what the re-run ran on",
+        rerun.reindex(columns=RUNG_CHECK),
+    )
+
+    return logs
+
+
 def shortlist_logs(
     strategy: str,
     rows: pd.DataFrame,
@@ -842,6 +878,12 @@ def check_book_options(parser: argparse.ArgumentParser, args: argparse.Namespace
         chosen(args.book_mix or [])
     except propaccount.PropAccountError as refused:
         parser.error(str(refused))
+
+
+def check_flat_by(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Refuse ``--flat-by`` beside an option that re-runs the shortlist at another size."""
+    if args.flat_by is not None and (args.quantities or args.book_quantities):
+        parser.error("--flat-by re-runs at the stored size, so it takes no --quantities or --book-quantities")
 
 
 def report_books(
@@ -922,6 +964,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="re-run and replay the shortlist once per contract count; implies --rerun",
     )
     parser.add_argument(
+        "--flat-by",
+        type=flat_time,
+        default=None,
+        help="re-run the shortlist flat by this Eastern clock time, HH:MM, as a firm that closes early needs",
+    )
+    parser.add_argument(
         "--book-sizes",
         nargs="+",
         type=int,
@@ -968,6 +1016,7 @@ def main(argv: list[str]) -> int:
     parser: argparse.ArgumentParser = build_parser()
     args = parser.parse_args(argv[1:])
     check_book_options(parser, args)
+    check_flat_by(parser, args)
 
     rows: pd.DataFrame = held_out(
         args.strategy,
@@ -1013,6 +1062,10 @@ def main(argv: list[str]) -> int:
         table = replay_rungs(
             args.strategy, rows, args.root, args.quantities, accounts, args.max_accounts, window
         )
+    elif args.flat_by is not None:
+        logs = flattened_logs(args.strategy, rows, args.root, args.flat_by)
+        rows = with_own_profit_factor(rows, logs)
+        table = replay_shortlist(rows, logs, accounts, args.max_accounts, window)
     else:
         logs = shortlist_logs(args.strategy, rows, args.root, rerun=args.rerun)
         table = replay_shortlist(rows, logs, accounts, args.max_accounts, window)
