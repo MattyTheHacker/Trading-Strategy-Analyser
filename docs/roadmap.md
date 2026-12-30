@@ -804,6 +804,10 @@ Built one side at a time at §M19.2, and closed there: the two-sided form is not
 
 **Pre-registered and not a candidate: unfiltered it fails gate 2 at all three levels, no cell beats a matched random entry on 100 held-out trades, no level and bar size beats a level placed at random, and gate 4 did not run**: [`docs/findings/m66-1-failed-break-swept.md`](findings/m66-1-failed-break-swept.md).
 
+### M67 — the recommended cells on Lucid's corrected rules and MyFundedFutures, flat by each firm's closing time ([#440])
+
+**InsideBarTrailing's midday cell still leads and LucidFlex 50K is still its account, at a median +$8,292 with all 20 configurations ahead; MyFundedFutures' Builder 50K is second at +$5,967, and closing early barely moves this cell's typical configuration while costing OpeningRange's about $530**: [`docs/findings/m67-prop-closing-times.md`](findings/m67-prop-closing-times.md).
+
 ### The November 2026 NT8 sim: 21 of 21 trades match, and one was skipped ([#350])
 
 **Over three sessions every sim trade matches the backtests on its entry bar and no account held past a close, but the whole-session account skipped one trade for a reason the data cannot settle**: [`docs/findings/nt8-sim-november-2026.md`](findings/nt8-sim-november-2026.md).
@@ -1389,7 +1393,7 @@ The first read is §M62 ([`docs/findings/m62-prop-account-book.md`](findings/m62
 - **TakeProfitTrader's raised target when the consistency rule is missed.** Failing it does not end the evaluation; it lifts the target until the best day is back inside the ratio. The replay re-tests the pass every day and never records one until every condition holds at once, which reaches the same verdict by a different route — an account that would have had its target raised simply has not passed yet.
 - **TakeProfitTrader's position-size limits** (3/6/15 minis, ten times that in micros). Its presets set no `max_contracts`; contract size there is whatever the trade log says.
 - **The prohibition on automated execution.** Both TakeProfitTrader's Universal Trading Policies and its PRO contract require every trade to be placed by hand. That governs how a strategy may be traded, not whether its trade log survives the account's risk rules, and the replay answers only the second. The bans LucidDaily, and MyFundedFutures' Rapid EOD and Pro, put on trading through a high-impact news release once funded are left out for the same reason.
-- **A firm's own closing time.** MyFundedFutures closes positions at 16:10 ET and Lucid at 16:45, while a trade log holds them to the backtest's flatten near 17:00. A log that leans on the last hour has to be re-run flat by the firm's time before its account replay is read as that firm's.
+- **A firm's own closing time.** MyFundedFutures closes positions at 16:10 ET and Lucid at 16:45, while a trade log holds them to the backtest's flatten near 17:00. A log that leans on the last hour has to be re-run flat by the firm's time before its account replay is read as that firm's, which is `campaign_propaccount.py --flat-by`.
 - **Accounts closed for inactivity.** MyFundedFutures may close one after 7 calendar days without a trade, and Lucid after 30.
 - **Payout caps that rise with each payout.** Held at their first figure — "Payout rules, size limits and the evaluation's deadline" above.
 - **Every option a firm sells beside the one a preset ships.** Apex's no-activation-fee evaluations; the 50% consistency add-on on LucidFlex and LucidDaily; LucidDaily's intraday evaluation and its end-of-day funded account; MyFundedFutures' $1,500-drawdown Builder and one-day Pro; and every optional daily loss limit, all of which ship switched off. Each is a `dataclasses.replace` away.

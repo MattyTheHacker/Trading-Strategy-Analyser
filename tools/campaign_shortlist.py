@@ -17,10 +17,14 @@ from dataclasses import fields, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pandas as pd
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterator
+    from datetime import time
+
+    from nqbt.arrays import BoolArray
 
 # Lets a tool run directly import its siblings -- ``tools/README.md`` § "Running a tool".
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -185,6 +189,21 @@ def verify(row: pd.Series, summary: dict[str, object]) -> None:  # type: ignore[
         raise RuntimeError(msg)
 
 
+def flat_by_mask(index: pd.DatetimeIndex, flat_by: time) -> BoolArray:
+    """Flag each session's bars from the last one ending by ``flat_by``, Eastern, to the close.
+
+    A bar is the last when the session's next one ends later, however long the gap between them. A
+    session that stops before then is left to its own close.
+    """
+    info: sessions.SessionInfo = sessions.classify(index)
+    ends = info.eastern.tz_localize(None).to_numpy()
+    past: BoolArray = ends > info.trading_day + np.timedelta64(flat_by.hour * 60 + flat_by.minute, "m")
+    next_is_past: BoolArray = np.zeros(past.size, dtype=bool)
+    next_is_past[:-1] = past[1:] & (info.trading_day[1:] == info.trading_day[:-1])
+
+    return info.in_session & (past | next_is_past)
+
+
 def prepared(
     block: pd.DataFrame,
     frame: pd.DataFrame,
@@ -192,11 +211,13 @@ def prepared(
     minutes: int,
     price_basis: context.PriceBasis = context.PriceBasis.UNKNOWN,
     exit_on_close_seconds: int = sessions.EXIT_ON_CLOSE_SECONDS,
+    flat_by: time | None = None,
 ) -> tuple[list[archetypes.ArchetypeParams], context.Dataset]:
     """Rebuild every row of ``block``, in order, and prepare the one dataset all of them run on.
 
     ``price_basis`` says what the bars are. ``exit_on_close_seconds`` moves the forced flat off
     the value every stored row was swept at; only ``tools/campaign_flatten.py`` should pass it.
+    ``flat_by`` flattens at a firm's own closing time as well -- :func:`flat_by_mask`.
     """
     rebuilt: list[archetypes.ArchetypeParams] = [rebuild(row, archetype) for _, row in dataframes.rows(block)]
     grid: sweep.Grid = sweep.Grid.of_combinations(rebuilt, archetype=archetype)
@@ -207,6 +228,8 @@ def prepared(
         price_basis=price_basis,
         exit_on_close_seconds=exit_on_close_seconds,
     )
+    if flat_by is not None:
+        data.force_flat = data.force_flat | flat_by_mask(pd.DatetimeIndex(frame.index), flat_by)
 
     return rebuilt, data
 
@@ -234,12 +257,13 @@ def rerun_group(  # type: ignore[explicit-any]  # duckdb's dtypes
     minutes: int,
     price_basis: context.PriceBasis = context.PriceBasis.UNKNOWN,
     exit_on_close_seconds: int = sessions.EXIT_ON_CLOSE_SECONDS,
+    flat_by: time | None = None,
 ) -> Iterator[tuple[pd.Series, dict[str, object], pd.DataFrame]]:
     """Re-run every row measured on one resampled frame, yielding each with its summary and log.
 
     One :func:`prepared` dataset serves the whole block.
     """
-    rebuilt, data = prepared(block, frame, archetype, minutes, price_basis, exit_on_close_seconds)
+    rebuilt, data = prepared(block, frame, archetype, minutes, price_basis, exit_on_close_seconds, flat_by)
     for (_, row), params in zip(dataframes.rows(block), rebuilt, strict=True):
         summary, log = run_logged(data, params, root, archetype)
         yield row, summary, log

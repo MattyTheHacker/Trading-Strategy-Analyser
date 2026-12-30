@@ -9,6 +9,7 @@ grouping is the part worth pinning and reading a file is not.
 
 from __future__ import annotations
 
+from datetime import time
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -22,6 +23,7 @@ from tools import campaign_shortlist
 from tools.campaign_report import load_trades
 from tools.campaign_shortlist import (
     best_row,
+    flat_by_mask,
     rerun_group,
     shortlist,
     source,
@@ -213,6 +215,67 @@ def test_the_rerun_takes_the_flatten_cutoff_it_is_given(monkeypatch: pytest.Monk
     list(rerun_group(block, bars, archetypes.INSIDEBAR, ROOT, 5, context.PriceBasis.RAW, 180))
 
     assert asked == [sessions.EXIT_ON_CLOSE_SECONDS, 180]
+
+
+def eastern_bars(day: str, first: str, last: str, minutes: int) -> pd.DatetimeIndex:
+    """Return end-of-bar stamps in UTC for one stretch of an Eastern day."""
+    return pd.date_range(
+        f"{day} {first}", f"{day} {last}", freq=f"{minutes}min", tz=sessions.EASTERN
+    ).tz_convert("UTC")
+
+
+@pytest.mark.parametrize("day", ["2025-01-15", "2025-07-15"])
+@pytest.mark.parametrize(
+    ("minutes", "first_flat"),
+    [(5, "16:10"), (15, "16:00"), (1, "16:10")],
+)
+def test_the_first_flat_bar_is_the_last_to_end_by_the_firms_time(
+    day: str, minutes: int, first_flat: str
+) -> None:
+    """A 15-minute bar has no 16:10 close, and the next one is five minutes late.
+
+    Both halves of the year, because the time is Eastern and the bars are UTC.
+    """
+    bars = eastern_bars(day, "09:00", "17:00", minutes)
+    flat = sessions.to_eastern(bars[flat_by_mask(bars, time(16, 10))])
+
+    assert flat[0].strftime("%H:%M") == first_flat
+    assert flat[-1].strftime("%H:%M") == "17:00"
+    assert len(flat) == len(eastern_bars(day, first_flat, "17:00", minutes)), "every later bar is flat too"
+
+
+def test_the_evening_open_and_an_early_close_are_left_alone() -> None:
+    """Neither is past the firm's time: one belongs to the next session, the other stopped before it."""
+    evening = eastern_bars("2025-01-15", "18:05", "23:55", 5)
+    half_day = eastern_bars("2025-11-28", "09:35", "13:15", 5)
+
+    assert not flat_by_mask(evening, time(16, 10)).any()
+    assert not flat_by_mask(half_day, time(16, 10)).any()
+
+
+def test_a_late_print_after_a_halt_does_not_hold_a_position_past_the_firms_time() -> None:
+    """Labor Day 2025 halts at 13:00 and prints once more at 16:16, which is past 16:10."""
+    halted = eastern_bars("2025-09-01", "09:35", "13:00", 5)
+    bars = pd.DatetimeIndex([*halted, *eastern_bars("2025-09-01", "16:16", "16:16", 5)])
+    flat = sessions.to_eastern(bars[flat_by_mask(bars, time(16, 10))])
+
+    assert list(flat.strftime("%H:%M")) == ["13:00", "16:16"]
+
+
+def test_a_re_run_flat_by_a_firms_time_holds_nothing_past_it() -> None:
+    bars = resample.resample(synthetic_bars(n=6000), 5)
+    block = pd.DataFrame([{"atr_multiplier": 5.0}])
+    [(_, _, held)] = rerun_group(block, bars, archetypes.INSIDEBAR, ROOT, 5)
+    [(_, _, early)] = rerun_group(block, bars, archetypes.INSIDEBAR, ROOT, 5, flat_by=time(16, 10))
+
+    def late_exits(log: pd.DataFrame) -> int:
+        eastern = sessions.to_eastern(pd.DatetimeIndex(log["exit_time"]))
+        minute = eastern.hour * 60 + eastern.minute
+
+        return int(((minute > 16 * 60 + 10) & (minute <= 17 * 60)).sum())
+
+    assert late_exits(held) > 0, "nothing was held late; the check proves nothing"
+    assert late_exits(early) == 0
 
 
 # -- refusing a re-run that did not reproduce the row --------------------------------------
